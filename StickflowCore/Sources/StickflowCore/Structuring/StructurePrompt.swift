@@ -19,15 +19,14 @@ public struct ChatMessage: Equatable, Sendable {
 }
 
 /// What a language model is told when it is asked to take text apart (spec 18.9,
-/// which replaces 8.4): the rules, the shape of the answer and five examples.
+/// which replaces 8.4): the rules and the shape of the answer.
 public enum StructurePrompt {
     /// The rules of spec 18.9 (B1 of the iteration of 17.11.2026), word for word;
     /// the settings may replace them.
     public static let defaultRules = """
     Ты превращаешь сбивчивую диктовку в короткий план задач.
     1. Сначала пойми, к какому результату идёт человек. Не пересказывай его фразы — сформулируй задачи заново своими словами.
-    2. Задача — конкретное действие с понятным результатом, 2–7 слов, начинается с глагола в инфинитиве: \
-    «Изучить методы исследований на сайте UX Feedback».
+    2. Задача — конкретное действие с понятным результатом, 2–7 слов, начинается с глагола в инфинитиве.
     3. Объяснения, контекст и причины («это такой сервис…», «грубо говоря», «исходя из того, что…») — не задачи и не подпункты. \
     Используй их только чтобы точнее назвать задачу или заголовок.
     4. Ставь задачи в порядке, в котором их логично делать, а не в порядке, в котором они сказаны.
@@ -63,83 +62,18 @@ public enum StructurePrompt {
     «Если успею», «по возможности» — отдельная секция «Если успею» в конце.
     time — только если время названо с часами и минутами или с «утра», «дня», «вечера»; иначе null, а время остаётся в тексте пункта.
     children — только части задачи, которые человек сам перечислил; нет — пустой список. Сам пункт в children не повторяй.
-    Нет ни одного действия — sections пустой.
+    Используй только текущий ввод. Если человек назвал лишь тему, ввёл случайный текст или не указал действие, верни sections: [].
     """
 
     static let reminder = "Ответ не разобрался как JSON. Пришли только объект JSON в той же форме, без единого слова вокруг."
 
-    /// The phrase of spec 18.9, B3.1: a description of a service is not a task.
-    public static let uxFeedbackPhrase = "Привет. Сегодня мне нужно сделать написать вопросы для UX-фидбека по нашему приложению. "
-        + "Грубо говоря, у нас будет проводиться исследование в приложении через сервис UX Feedback. Вот. "
-        + "И мне нужно выписать предложения, гипотезы, которые я бы хотел протестировать и через какой метод исследования. "
-        + "Исходя из того, что у них там на сайте написано."
-
-    /// The phrase of spec 18.9, B3.2, as restored from the sticker of the review of 16.11.2026.
-    public static let virtualCardPhrase = "Привет. Так, внести правки в виртуальную карту, чтобы меня слышно вообще. "
-        + "Внести правки в виртуальную карту: заменить иконку на главном экране и проверить лимиты."
-
-    /// The examples of spec 8.5 with the time of 18.9, and the two regressions of 18.9:
-    /// what was said and the answer wanted.
-    public static let examples: [(said: String, answer: String)] = [
-        (
-            "Короче, сначала надо доделать экран кошелька, там типа пустые состояния и ошибки, потом созвон с разработкой в три, "
-                + "и если успею, условно, пост в телегу написать",
-            """
-            {"title":"План на сегодня","sections":[\
-            {"heading":"Кошелёк","items":[{"text":"Доделать экран","task":true,"time":null,"children":["пустые состояния","ошибки"]}]},\
-            {"heading":"Созвоны","items":[{"text":"Созвониться с разработкой в 3","task":true,"time":null,"children":[]}]},\
-            {"heading":"Если успею","items":[{"text":"Написать пост в телегу","task":true,"time":null,"children":[]}]}]}
-            """
-        ),
-        (
-            "Ну вот, мне нужно сегодня проверить макеты онбординга. Потом в 11 созвон с Петей, и ещё отправить счёт бухгалтерии, это важно",
-            """
-            {"title":"План на сегодня","sections":[{"heading":null,"items":[\
-            {"text":"Проверить макеты онбординга","task":true,"time":null,"children":[]},\
-            {"text":"Созвониться с Петей","task":true,"time":"11:00","children":[]},\
-            {"text":"Отправить счёт бухгалтерии","task":true,"time":null,"children":[]}]}]}
-            """
-        ),
-        (
-            "В общем по лендингу Маши: поправить шапку, заменить фотки в кейсах и проверить мобилку. А, и купить молоко",
-            """
-            {"title":"Лендинг Маши","sections":[{"heading":"Лендинг Маши","items":[\
-            {"text":"Поправить шапку","task":true,"time":null,"children":[]},\
-            {"text":"Заменить фото в кейсах","task":true,"time":null,"children":[]},\
-            {"text":"Проверить мобильную версию","task":true,"time":null,"children":[]}]},\
-            {"heading":"Личное","items":[{"text":"Купить молоко","task":true,"time":null,"children":[]}]}]}
-            """
-        ),
-        (
-            uxFeedbackPhrase,
-            """
-            {"title":"UX Feedback","sections":[{"heading":null,"items":[\
-            {"text":"Изучить методы исследований на сайте UX Feedback","task":true,"time":null,"children":[]},\
-            {"text":"Выписать гипотезы и метод проверки для каждой","task":true,"time":null,"children":[]},\
-            {"text":"Написать вопросы для UX-фидбэка","task":true,"time":null,"children":[]}]}]}
-            """
-        ),
-        (
-            virtualCardPhrase,
-            """
-            {"title":"Виртуальная карта","sections":[{"heading":null,"items":[\
-            {"text":"Заменить иконку на главном экране","task":true,"time":null,"children":[]},\
-            {"text":"Проверить лимиты","task":true,"time":null,"children":[]}]}]}
-            """
-        ),
-    ]
-
-    /// The whole conversation for a request: the rules, the examples, the text.
+    /// The whole conversation for a request: the rules and the current text.
     public static func messages(for request: StructureRequest) -> [ChatMessage] {
         let rules = request.rules.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? defaultRules : request.rules
         var messages = [ChatMessage(role: .system, content: rules + "\n\n" + format)]
-        for example in examples {
-            messages.append(ChatMessage(role: .user, content: example.said))
-            messages.append(ChatMessage(role: .assistant, content: example.answer))
-        }
         switch request.mode {
         case .new:
-            messages.append(ChatMessage(role: .user, content: taken(request.takenTitles) + request.text))
+            messages.append(ChatMessage(role: .user, content: request.text))
         case let .append(existing):
             // Spec 8.3: the note as it is goes along, and nothing in it is to be repeated.
             let note = existing.previewLines().joined(separator: "\n")
@@ -150,15 +84,6 @@ public enum StructurePrompt {
             ))
         }
         return messages
-    }
-
-    /// Spec 18.7: no two stickers on screen under one title. The note goes into
-    /// the last turn, so that the turns before it stay the same from request to request.
-    static func taken(_ titles: [String]) -> String {
-        let named = titles.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        guard !named.isEmpty else { return "" }
-        let list = named.map { "«\($0)»" }.joined(separator: ", ")
-        return "Заголовки, которые уже есть на экране: \(list). Возьми другой.\n\nДиктовка: "
     }
 
     /// The conversation after an answer that could not be read: one more try (spec 8.3).

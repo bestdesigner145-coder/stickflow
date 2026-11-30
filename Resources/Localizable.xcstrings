@@ -511,6 +511,23 @@
         }
       }
     },
+    "sticker.addTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a task"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавь задачу"
+          }
+        }
+      }
+    },
     "sticker.placeholder": {
       "extractionState": "manual",
       "localizations": {

@@ -110,8 +110,7 @@ final class SemanticTests: XCTestCase {
             for needle in needles {
                 XCTAssertEqual(needle, SemanticCase.fold(needle), "needles are written folded: \(needle)")
             }
-            // Only the two regressions of spec 18.9 are both in the set and in the prompt, and they say so.
-            XCTAssertEqual(semantic.inPrompt, StructurePrompt.examples.contains { $0.said == semantic.input }, semantic.input)
+            XCTAssertFalse(semantic.inPrompt)
             // The rules run through every phrase without giving up on the form.
             let plan = RuleStructurer.plan(from: semantic.input)
             XCTAssertEqual(plan, plan.normalized())

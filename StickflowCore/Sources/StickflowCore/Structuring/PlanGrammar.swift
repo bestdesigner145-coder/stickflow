@@ -86,8 +86,7 @@ public enum PromptFormat: Equatable, Sendable {
 }
 
 public extension NotePlan {
-    /// The plan under a title no sticker on screen has (spec 18.7). A model is
-    /// asked for another wording first; whatever still collides gets the time.
+    /// The plan under a title no sticker on screen has (spec 18.7). Collisions get the time locally.
     func titled(apartFrom taken: [String], at now: Date, calendar: Calendar = .current) -> NotePlan {
         let used = Set(taken.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
         guard used.contains(title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) else { return self }

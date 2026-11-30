@@ -89,26 +89,59 @@ final class LocalModelPromptTests: XCTestCase {
         XCTAssertTrue(grammar.contains(#""\"children\"""#))
     }
 
-    func testTakenTitlesGoIntoTheLastTurnOnly() {
-        var request = StructureRequest(text: "Купить молоко")
-        let plain = StructurePrompt.messages(for: request)
-        request.takenTitles = ["План на сегодня", " ", "UX Feedback"]
-        let asked = StructurePrompt.messages(for: request)
-        XCTAssertEqual(Array(asked.dropLast()), Array(plain.dropLast()), "the turns before the text stay the same")
-        XCTAssertEqual(asked.last?.content, "Заголовки, которые уже есть на экране: «План на сегодня», «UX Feedback». "
-            + "Возьми другой.\n\nДиктовка: Купить молоко")
+    func testNewStickerPromptContainsOnlyTheCurrentInput() {
+        var request = StructureRequest(text: "Чтото")
+        request.takenTitles = ["Виртуальная карта", "UX Feedback"]
+        let messages = StructurePrompt.messages(for: request)
+        XCTAssertEqual(messages.map(\.role), [.system, .user])
+        XCTAssertEqual(messages.last?.content, request.text)
+        for title in request.takenTitles {
+            XCTAssertFalse(messages.contains { $0.content.localizedCaseInsensitiveContains(title) })
+        }
+    }
+
+    func testUnrelatedModelAnswerLeavesOneEditableTask() {
+        let stray = NotePlan.Item(text: "Внести правки в виртуальную карту")
+        let answer = NotePlan(title: "Виртуальная карта", sections: [NotePlan.Section(items: [stray])])
+        for text in ["Чтото", "Что-то", "Привет!", "???", "абракадабра", "случайная фраза без конкретного действия"] {
+            let request = StructureRequest(text: text)
+            for plan in [request.planForNewSticker(answer), request.planForNewSticker(nil)] {
+                XCTAssertTrue(plan.isEmpty)
+                XCTAssertEqual(plan.title, text)
+                let blocks = plan.stickerBlocks
+                XCTAssertEqual(blocks.map(\.kind), [.todo])
+                XCTAssertEqual(blocks.map(\.text), [""])
+                let editor = EditorDocument(title: plan.title, blocks: blocks)
+                let saved = editor.titleAndBlocks(dropEmpty: true)
+                XCTAssertEqual(saved.blocks, blocks)
+                XCTAssertFalse(Sticker(title: saved.title, blocks: saved.blocks).taskCount.hasTasks)
+            }
+        }
+    }
+
+    func testShortActionSurvivesAlongsideAnUnrelatedTask() {
+        let stray = NotePlan.Item(text: "Внести правки в виртуальную карту")
+        for text in ["Купить молоко", "Позвонить", "Call Sam", stray.text] {
+            let task = NotePlan.Item(text: text)
+            let items = text == stray.text ? [task] : [stray, task]
+            let answer = NotePlan(title: "План", sections: [NotePlan.Section(items: items)])
+            let plan = StructureRequest(text: text).planForNewSticker(answer)
+            XCTAssertEqual(plan.items, [task])
+            XCTAssertEqual(plan.stickerBlocks.map(\.text), [text])
+            XCTAssertEqual(Sticker(blocks: plan.stickerBlocks).taskCount.total, 1)
+        }
     }
 
     func testTheRegressionsAreAmongTheExamples() {
-        let said = StructurePrompt.examples.map(\.said)
+        let said = PlanExamples.examples.map(\.said)
         XCTAssertEqual(said.count, 5)
-        XCTAssertTrue(said.contains(StructurePrompt.uxFeedbackPhrase))
-        XCTAssertTrue(said.contains(StructurePrompt.virtualCardPhrase))
-        for example in StructurePrompt.examples {
+        XCTAssertTrue(said.contains(PlanExamples.uxFeedbackPhrase))
+        XCTAssertTrue(said.contains(PlanExamples.virtualCardPhrase))
+        for example in PlanExamples.examples {
             XCTAssertNoThrow(try PlanParser.parse(example.answer), example.said)
             XCTAssertFalse(example.answer.contains("\"15:00\""), "spec 18.9: «в три» is not 15:00")
         }
-        let ux = try? PlanParser.parse(StructurePrompt.examples[3].answer)
+        let ux = try? PlanParser.parse(PlanExamples.examples[3].answer)
         XCTAssertEqual(ux?.title, "UX Feedback")
         XCTAssertEqual(ux?.items.count, 3)
     }
@@ -129,9 +162,9 @@ final class LocalModelPromptTests: XCTestCase {
     func testOrderAndTitleOfTheUXFeedbackPhrase() throws {
         let found = Bundle.module.url(forResource: "semantic", withExtension: "json", subdirectory: "StructuringFixtures")
         let all = try JSONDecoder().decode([SemanticCase].self, from: Data(contentsOf: XCTUnwrap(found)))
-        let ux = try XCTUnwrap(all.first { $0.input == StructurePrompt.uxFeedbackPhrase })
-        XCTAssertTrue(ux.inPrompt)
-        let right = try PlanParser.parse(StructurePrompt.examples[3].answer)
+        let ux = try XCTUnwrap(all.first { $0.input == PlanExamples.uxFeedbackPhrase })
+        XCTAssertFalse(ux.inPrompt)
+        let right = try PlanParser.parse(PlanExamples.examples[3].answer)
         var verdict = ux.verdict(for: right)
         XCTAssertEqual(verdict, SemanticCase.Verdict(expected: 3, found: 3, extra: 0, junk: 0, grouped: true, titled: true))
 
