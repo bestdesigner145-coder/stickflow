@@ -506,6 +506,10 @@ final class EntryController: NSObject {
 
     private func startStructuring(_ text: String, with chosen: (any Structurer)? = nil) {
         let request = request(for: text)
+        if request.hasOnlyFiller {
+            commit(request.planForNewSticker(nil), text: text)
+            return
+        }
         let structurer = chosen ?? self.structurer
         // Spec 8.1: nothing goes to a cloud provider before the user has said yes; and
         // nothing is asked before there is a key to send it with (spec 18.10 C2).

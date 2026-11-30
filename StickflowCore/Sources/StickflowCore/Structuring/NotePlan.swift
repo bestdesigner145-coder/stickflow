@@ -164,15 +164,18 @@ public struct StructureRequest: Sendable {
         self.now = now
     }
 
+    public var hasOnlyFiller: Bool {
+        let words = PlanCleaner.words(of: text)
+        let vague = ["чтото", "что то", "что нибудь", "чтонибудь", "something", "anything"]
+        return words.isEmpty || words.allSatisfy(PlanCleaner.greetings.contains) || vague.contains(words.joined(separator: " "))
+    }
+
     /// Keep a short input from acquiring unrelated tasks. For longer dictations, allow
     /// freely paraphrased items as long as the plan as a whole refers to the input.
     public func planForNewSticker(_ answer: NotePlan?) -> NotePlan {
         let words = PlanCleaner.words(of: text)
         let empty = NotePlan(title: EditorDocument.singleLine(text).trimmingCharacters(in: .whitespaces), sections: [])
-        let vague: Set<String> = ["чтото", "что то", "что нибудь", "чтонибудь", "something", "anything"]
-        guard var plan = answer, !plan.isEmpty, !words.isEmpty,
-              !words.allSatisfy(PlanCleaner.greetings.contains), !vague.contains(words.joined(separator: " "))
-        else { return empty }
+        guard var plan = answer, !plan.isEmpty, !hasOnlyFiller else { return empty }
 
         func anchors(_ value: String) -> Set<String> {
             Set(PlanCleaner.words(of: value).filter { !PlanCleaner.stopWords.contains($0) }.map { String($0.prefix(4)) })
