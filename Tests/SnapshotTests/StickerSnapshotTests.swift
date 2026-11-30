@@ -58,7 +58,16 @@ final class StickerSnapshotTests: XCTestCase {
     func testEmptySticker() {
         MarkupHint.forcedRussianLayout = false
         for theme in Theme.allCases {
-            let image = render(.plan, theme: theme, color: .default, isEmpty: true)
+            let image = render(.plan, theme: theme, color: .default, content: .init(title: "", blocks: []))
+            assertSnapshot(of: image, as: Self.strategy, named: theme.rawValue)
+        }
+    }
+
+    func testEmptyTaskPrompt() {
+        let plan = StructureRequest(text: "Чтото").planForNewSticker(nil)
+        let content = PlainTextPlan.Result(title: plan.title, blocks: plan.stickerBlocks)
+        for theme in Theme.allCases {
+            let image = render(.plan, theme: theme, color: .yellow, content: content)
             assertSnapshot(of: image, as: Self.strategy, named: theme.rawValue)
         }
     }
@@ -82,7 +91,7 @@ final class StickerSnapshotTests: XCTestCase {
         size: StickerSizeClass = .medium,
         color: PaperColor = .paper,
         editKeyHeld: Bool = false,
-        isEmpty: Bool = false,
+        content: PlainTextPlan.Result? = nil,
         microphone: StripMicrophone.State? = nil
     ) -> NSImage {
         let clock = FixedClock.uiTesting
@@ -94,9 +103,9 @@ final class StickerSnapshotTests: XCTestCase {
 
         var sticker = fixture.stickers(now: clock.now)[0]
         sticker.color = color
-        if isEmpty {
-            sticker.title = ""
-            sticker.blocks = []
+        if let content {
+            sticker.title = content.title
+            sticker.blocks = content.blocks
         }
         let controller = StickerController(sticker: sticker, tuning: tuning, preferences: preferences, clock: clock)
         defer { controller.close() }
