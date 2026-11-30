@@ -40,7 +40,7 @@ public struct LocalStructurer: Structurer {
         return try StickerEdit.parse(answer.text).held(to: request.text)
     }
 
-    /// Loads the model and reads the rules and examples, which every request
+    /// Loads the model and reads the rules, which every request
     /// begins with, while the user is still speaking.
     public func prime() async {
         guard let format = try? await runner.promptFormat() ?? .chatML(thinkingOff: true) else { return }

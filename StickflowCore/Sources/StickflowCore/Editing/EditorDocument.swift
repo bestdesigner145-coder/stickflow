@@ -44,7 +44,11 @@ public struct EditorDocument: Equatable, Sendable {
         for index in lines.indices.dropFirst() {
             let meta = index < metas.count ? metas[index] : LineMeta(kind: .text)
             let text = dropEmpty ? lines[index].trimmingCharacters(in: .whitespaces) : lines[index]
-            if dropEmpty, text.isEmpty { continue }
+            if dropEmpty, text.isEmpty {
+                guard !title.isEmpty, lines.count == 2, meta.kind == .todo else { continue }
+                blocks.append(Block(id: meta.id, kind: .todo, text: ""))
+                continue
+            }
             blocks.append(meta.block(text: text))
         }
         return (title, blocks)

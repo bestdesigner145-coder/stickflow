@@ -25,6 +25,7 @@ enum L10n {
     static var stickerMenuPaperColor: String { String(localized: "sticker.menu.paper_color") }
     static var stickerMenuPeel: String { String(localized: "sticker.menu.peel") }
     static var stickerStripMenu: String { String(localized: "sticker.strip.menu") }
+    static var addTaskPlaceholder: String { String(localized: "sticker.addTask") }
     static var stickerPlaceholder: String { String(localized: "sticker.placeholder") }
 
     static var padLabel: String { String(localized: "pad.label") }

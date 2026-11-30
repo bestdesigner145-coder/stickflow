@@ -506,6 +506,10 @@ final class EntryController: NSObject {
 
     private func startStructuring(_ text: String, with chosen: (any Structurer)? = nil) {
         let request = request(for: text)
+        if request.hasOnlyFiller {
+            commit(request.planForNewSticker(nil), text: text)
+            return
+        }
         let structurer = chosen ?? self.structurer
         // Spec 8.1: nothing goes to a cloud provider before the user has said yes; and
         // nothing is asked before there is a key to send it with (spec 18.10 C2).
@@ -535,11 +539,8 @@ final class EntryController: NSObject {
             switch outcome {
             case let .success(plan) where !plan.isEmpty:
                 self.showResult(plan, text: text)
-            case .success:
-                // There was nothing to take apart: the text is stuck as it was written.
-                self.commitAsIs(text)
-            case let .failure(error) where (error as? StructurerError) == .nothingToDo:
-                self.commitAsIs(text)
+            case let .success(plan):
+                self.commit(plan, text: text)
             case let .failure(error):
                 self.failed(text, error as? StructurerError)
             }
@@ -608,7 +609,7 @@ final class EntryController: NSObject {
         let limit = limit(for: builtIn)
         Task { [weak self, weak sticker] in
             let outcome = await Self.run(builtIn, request, limit: limit)
-            guard let self, let sticker, !sticker.isClosed, case let .success(plan) = outcome, !plan.isEmpty else { return }
+            guard let self, let sticker, !sticker.isClosed, case let .success(plan) = outcome else { return }
             self.stickers.replace(plan, in: sticker)
         }
     }
@@ -623,7 +624,9 @@ final class EntryController: NSObject {
             group.addTask {
                 do {
                     let plan = try await structurer.structure(request).normalized()
-                    return .success(plan.titled(apartFrom: request.takenTitles, at: request.now))
+                    return .success(request.planForNewSticker(plan))
+                } catch StructurerError.nothingToDo {
+                    return .success(request.planForNewSticker(nil))
                 } catch {
                     return .failure(error)
                 }
@@ -681,7 +684,7 @@ final class EntryController: NSObject {
 
     private func commit(_ plan: NotePlan, text: String) {
         clearPending()
-        stick(PlainTextPlan.Result(title: plan.title, blocks: plan.blocks()), rawInput: text)
+        stick(PlainTextPlan.Result(title: plan.title, blocks: plan.stickerBlocks), rawInput: text)
     }
 
     /// Sticks the text line by line, without a structurer.

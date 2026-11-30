@@ -40,10 +40,10 @@ final class ChatStructurerTests: XCTestCase {
 
     // MARK: The prompt
 
-    func testPromptHasTheRulesTheExamplesAndTheText() throws {
+    func testPromptHasTheRulesAndTheText() throws {
         let messages = StructurePrompt.messages(for: StructureRequest(text: "Купить молоко"))
-        XCTAssertEqual(messages.count, 2 + 2 * StructurePrompt.examples.count)
-        XCTAssertEqual(Array(messages.map(\.role).prefix(3)), [.system, .user, .assistant])
+        XCTAssertEqual(messages.count, 2)
+        XCTAssertEqual(messages.map(\.role), [.system, .user])
         XCTAssertEqual(messages.last?.role, .user)
         // Spec 18.2: grouping by meaning, no repeats, no greetings.
         XCTAssertTrue(messages[0].content.contains("Секции — темы"))
@@ -53,10 +53,6 @@ final class ChatStructurerTests: XCTestCase {
         XCTAssertTrue(messages[0].content.contains("2–7 слов"))
         XCTAssertTrue(messages[0].content.contains("JSON"))
         XCTAssertEqual(messages.last?.content, "Купить молоко")
-        // Every example answer is a plan the parser reads.
-        for answer in messages.filter({ $0.role == .assistant }) {
-            XCTAssertFalse(try PlanParser.parse(answer.content).isEmpty)
-        }
         XCTAssertNoThrow(try JSONSerialization.jsonObject(with: Data(StructurePrompt.schema.utf8)))
 
         let own = StructurePrompt.messages(for: StructureRequest(text: "x", rules: "Пиши коротко."))
@@ -199,7 +195,7 @@ final class ChatStructurerTests: XCTestCase {
         let requests = await network.requests
         XCTAssertEqual(requests.count, 2)
         let turns = try XCTUnwrap(body(requests[1])["messages"] as? [[String: String]])
-        let asked = 2 + 2 * StructurePrompt.examples.count
+        let asked = 2
         XCTAssertEqual(turns.count, asked + 2, "the first answer and the reminder are added")
         XCTAssertEqual(turns[asked]["content"], "Сейчас подумаю")
 

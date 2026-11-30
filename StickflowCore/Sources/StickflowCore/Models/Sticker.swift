@@ -73,7 +73,7 @@ public struct Sticker: Codable, Identifiable, Equatable, Sendable {
     public var taskCount: TaskCount {
         var done = 0
         var total = 0
-        for block in blocks where block.kind == .todo {
+        for block in blocks where block.kind == .todo && !block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             total += 1
             if block.done { done += 1 }
         }

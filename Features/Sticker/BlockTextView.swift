@@ -347,7 +347,8 @@ final class BlockTextView: NSTextView {
         guard let layoutManager, let textContainer else { return 0 }
         layoutManager.ensureLayout(for: textContainer)
         let used = layoutManager.usedRect(for: textContainer)
-        var height = ceil(used.height) + textContainerInset.height * 2
+        let bottom = string.hasSuffix("\n") ? max(used.maxY, layoutManager.extraLineFragmentRect.maxY) : used.height
+        var height = ceil(bottom) + textContainerInset.height * 2
         // An empty sticker also shows the line about headings, points and tasks (spec 18.5).
         if string.isEmpty, !placeholder.isEmpty {
             height += 4 + MarkupHint.height(fittingWidth: bounds.width - textContainerOrigin.x * 2 - 4)
@@ -405,7 +406,7 @@ final class BlockTextView: NSTextView {
     /// Index of the task whose checkbox is under `point` (view coordinates).
     func todoLine(at point: NSPoint) -> Int? {
         let ranges = lineRanges()
-        for line in metas.indices where metas[line].kind == .todo {
+        for line in metas.indices where metas[line].kind == .todo && ranges.indices.contains(line) && ranges[line].length > 0 {
             if let box = markerBox(line: line, ranges: ranges), box.insetBy(dx: -5, dy: -4).contains(point) {
                 return line
             }
@@ -414,7 +415,10 @@ final class BlockTextView: NSTextView {
     }
 
     func toggleDone(line: Int) {
-        guard metas.indices.contains(line), metas[line].kind == .todo else { return }
+        let ranges = lineRanges()
+        guard metas.indices.contains(line), metas[line].kind == .todo, ranges.indices.contains(line),
+              !(string as NSString).substring(with: ranges[line]).trimmingCharacters(in: .whitespaces).isEmpty
+        else { return }
         metas[line].toggleDone()
         restyle()
         blockDelegate?.blockTextViewDidChangeContent(self)
@@ -469,6 +473,15 @@ final class BlockTextView: NSTextView {
     }
 
     private func drawPlaceholder() {
+        if metas.count == 2, metas[1].kind == .todo, string.hasSuffix("\n"),
+           let rect = firstLineRect(of: NSRange(location: (string as NSString).length, length: 0)) {
+            let meta = metas[1]
+            let point = NSPoint(x: textContainerOrigin.x + style.textIndent(for: meta), y: rect.minY + style.baselineOffset(for: meta))
+            (L10n.addTaskPlaceholder as NSString).draw(at: point, withAttributes: [
+                .font: style.font(for: meta), .foregroundColor: style.color.textColor(alpha: 0.35),
+            ])
+            return
+        }
         guard string.isEmpty, !placeholder.isEmpty else { return }
         let title = LineMeta.title()
         let attributes: [NSAttributedString.Key: Any] = [

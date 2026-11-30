@@ -108,6 +108,10 @@ public struct NotePlan: Equatable, Sendable, Codable {
         return blocks
     }
 
+    public var stickerBlocks: [Block] {
+        isEmpty ? [Block(kind: .todo, text: "")] : blocks()
+    }
+
     /// "09:30" and the like.
     static func isClock(_ text: String) -> Bool {
         let scalars = Array(text.unicodeScalars)
@@ -158,6 +162,41 @@ public struct StructureRequest: Sendable {
         self.rules = rules
         self.locale = locale
         self.now = now
+    }
+
+    public var hasOnlyFiller: Bool {
+        let words = PlanCleaner.words(of: text)
+        let vague = ["чтото", "что то", "что нибудь", "чтонибудь", "something", "anything"]
+        return words.isEmpty || words.allSatisfy(PlanCleaner.greetings.contains) || vague.contains(words.joined(separator: " "))
+    }
+
+    /// Keep a short input from acquiring unrelated tasks. For longer dictations, allow
+    /// freely paraphrased items as long as the plan as a whole refers to the input.
+    public func planForNewSticker(_ answer: NotePlan?) -> NotePlan {
+        let words = PlanCleaner.words(of: text)
+        let empty = NotePlan(title: EditorDocument.singleLine(text).trimmingCharacters(in: .whitespaces), sections: [])
+        guard var plan = answer, !plan.isEmpty, !hasOnlyFiller else { return empty }
+
+        func anchors(_ value: String) -> Set<String> {
+            Set(PlanCleaner.words(of: value).filter { !PlanCleaner.stopWords.contains($0) }.map { String($0.prefix(4)) })
+        }
+        let source = anchors(text)
+        func grounded(_ item: NotePlan.Item) -> Bool {
+            !source.isDisjoint(with: anchors(item.text))
+        }
+        if words.count <= 3 {
+            plan.sections = plan.sections.compactMap { section in
+                let items = section.items.filter(grounded)
+                return items.isEmpty ? nil : NotePlan.Section(heading: section.heading, items: items)
+            }
+            if plan.isEmpty {
+                guard words.contains(where: RuleStructurer.isInfinitive) else { return empty }
+                plan = NotePlan(title: empty.title, sections: [NotePlan.Section(items: [NotePlan.Item(text: empty.title)])])
+            }
+        } else if !plan.items.contains(where: grounded) {
+            return empty
+        }
+        return plan.titled(apartFrom: takenTitles, at: now)
     }
 }
 

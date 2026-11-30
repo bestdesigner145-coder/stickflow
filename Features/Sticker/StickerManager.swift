@@ -223,7 +223,7 @@ final class StickerManager: NSObject {
     /// The sticker's content becomes `plan`: "Sort into tasks" once the model is here (spec 18.10 A3).
     func replace(_ plan: NotePlan, in controller: StickerController) {
         let editor = controller.rootView.textView
-        editor.load(EditorDocument(title: plan.title, blocks: plan.blocks()))
+        editor.load(EditorDocument(title: plan.title, blocks: plan.stickerBlocks))
         controller.blockTextViewDidChangeContent(editor)
         persist(controller)
     }
